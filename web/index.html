@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>手绘形态选股</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>手绘形态选股</h1>
+      <p class="sub">画出你想要的走势，找出历史上长得像的股票</p>
+    </div>
+    <div class="status" id="status">
+      <span class="dot loading" id="dot"></span>
+      <span id="statusText">正在装载数据…</span>
+    </div>
+  </header>
+
+  <!-- 数据新鲜度提示条。只在数据落后时出现，不落后就完全不占位，
+       免得天天提醒「你的数据是最新的」这种没用的信息 -->
+  <div class="freshness" id="freshness" hidden>
+    <span class="fresh-dot" id="freshDot"></span>
+    <span class="fresh-text" id="freshText"></span>
+    <div class="fresh-track" id="freshTrack" hidden><i id="freshBar"></i></div>
+    <button class="fresh-btn" id="btnUpdate" type="button">立即更新</button>
+  </div>
+
+  <main class="layout">
+
+    <section class="panel left">
+      <div class="field">
+        <label class="label">采样粒度</label>
+        <div class="segmented" id="sourceSeg">
+          <button class="seg active" data-source="daily">日K</button>
+          <button class="seg" data-source="monthly">月K</button>
+          <button class="seg" data-source="minute">分时</button>
+          <button class="seg" data-source="intraday">当日</button>
+        </div>
+      </div>
+
+      <div class="field" id="spanField">
+        <label class="label">
+          <span>这条线代表多长时间</span>
+          <span class="stepper">
+            <button type="button" class="step" data-step="-1">−</button>
+            <input type="number" id="spanInput" value="20" min="10" max="250">
+            <button type="button" class="step" data-step="1">+</button>
+            <span class="unit" id="spanUnit">个交易日</span>
+          </span>
+        </label>
+        <input type="range" id="spanRange" min="10" max="250" step="1" value="20">
+        <div class="range-scale"><span id="rangeMin">10</span><span id="rangeMax">250</span></div>
+      </div>
+
+      <div class="field">
+        <label class="checkbox">
+          <input type="checkbox" id="customToggle">
+          <span>限定在某个时间段内搜索</span>
+        </label>
+        <div class="daterange" id="dateRange" hidden>
+          <input type="date" id="rangeStart">
+          <span>至</span>
+          <input type="date" id="rangeEnd">
+        </div>
+      </div>
+
+      <div class="pad-wrap">
+        <canvas id="pad"></canvas>
+        <div class="pad-hint" id="padHint">按住并拖动，画出你想要的走势</div>
+      </div>
+
+      <div class="filters">
+        <label class="mini-field">
+          <span>最小振幅</span>
+          <input type="number" id="minAmp" value="3" min="0" max="50" step="1"> %
+        </label>
+        <label class="mini-field">
+          <span>日均成交额 ≥</span>
+          <input type="number" id="minAmount" value="5000" min="0" step="500"> 万
+        </label>
+        <label class="checkbox small">
+          <input type="checkbox" id="excludeSt" checked>
+          <span>排除 ST</span>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="btnMatch" disabled>开始匹配</button>
+        <button class="ghost" id="btnClear">重画</button>
+      </div>
+    </section>
+
+    <section class="panel right">
+      <div class="summary-empty" id="emptyState">
+        <p>左边画一条走势线，右边出结果。</p>
+        <p class="dim">系统会把你的线归一化成 32 个点的形状，在历史里找出最相似的窗口。</p>
+      </div>
+
+      <div id="resultWrap" hidden>
+        <div class="summary" id="summary"></div>
+        <div class="results" id="results"></div>
+        <p class="disclaimer">
+          历史形态统计不代表未来收益，本工具不构成任何投资建议。
+        </p>
+      </div>
+
+      <div id="detailView" hidden>
+        <div class="detail-head">
+          <button class="back" id="btnBack">返回</button>
+          <div class="dtitle">
+            <h2 id="dName">—</h2>
+            <span class="dcode" id="dCode">—</span>
+          </div>
+          <div class="dprice">
+            <span id="dPrice">—</span>
+            <span id="dChange">—</span>
+          </div>
+        </div>
+
+        <div class="stats" id="dStats"></div>
+
+        <div class="period-bar">
+          <div class="periods" id="dPeriods">
+            <button class="p active" data-period="daily">日K</button>
+            <button class="p" data-period="weekly">周K</button>
+            <button class="p" data-period="monthly">月K</button>
+            <button class="p" data-period="minute">分时</button>
+          </div>
+          <div class="periods views" id="dViews" hidden>
+            <button class="p active" data-view="focus">匹配区间</button>
+            <button class="p" data-view="all">全览</button>
+          </div>
+        </div>
+
+        <div class="ma-legend" id="maLegend"></div>
+        <canvas id="kline"></canvas>
+        <div class="chart-note" id="chartNote"></div>
+
+        <div class="other-shapes" id="otherShapes" hidden>
+          <div class="os-head">
+            该股共有 <b id="osCount">0</b> 处相似形态，点击切换
+          </div>
+          <div class="os-list" id="osList"></div>
+        </div>
+      </div>
+
+      <div class="loading" id="loading" hidden>
+        <div class="spinner"></div>
+        <span id="loadingText">匹配中…</span>
+      </div>
+    </section>
+
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
